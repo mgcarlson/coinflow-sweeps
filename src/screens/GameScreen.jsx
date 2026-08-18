@@ -7,7 +7,7 @@ import PlinkoBoard, { playPlinko } from "../games/PlinkoBoard.jsx";
 import RouletteWheel, { playRoulette } from "../games/RouletteWheel.jsx";
 import SlotReels, { playSlots } from "../games/SlotReels.jsx";
 
-export default function GameScreen({ game, availableCents, onSpend, onWin, nav }) {
+export default function GameScreen({ game, availableCents, onSpend, onWin, onTopUp, nav }) {
   const [bet, setBet] = useState(BET_PRESETS[1]);
   const [spinning, setSpinning] = useState(false);
   const [message, setMessage] = useState("");
@@ -60,9 +60,18 @@ export default function GameScreen({ game, availableCents, onSpend, onWin, nav }
 
   return (
     <div className="screen">
-      <TopBar title={game.title} subtitle={subtitle} onBack={() => nav.pop()} />
+      <TopBar
+        title={game.title}
+        subtitle={subtitle}
+        onBack={() => nav.pop()}
+        right={
+          <button type="button" className="btn coinflow btn-chip" onClick={onTopUp}>
+            Get Coins
+          </button>
+        }
+      />
 
-      <Card kind="merchant" title={game.tag}>
+      <Card kind="coinflow">
         {game.id === "plinko" && (
           <PlinkoBoard
             spinning={spinning}
@@ -122,7 +131,7 @@ export default function GameScreen({ game, availableCents, onSpend, onWin, nav }
           ))}
         </div>
 
-        <button className="btn primary" style={{ marginTop: 12 }} disabled={!canPlay} onClick={startPlay}>
+        <button className="btn primary play-btn" style={{ marginTop: 12 }} disabled={!canPlay} onClick={startPlay}>
           {spinning ? "Playing…" : `Play · ${coins(bet)}`}
         </button>
 
@@ -132,9 +141,9 @@ export default function GameScreen({ game, availableCents, onSpend, onWin, nav }
           </div>
         )}
         {availableCents < bet && !spinning && (
-          <div className="card-note" style={{ marginTop: 10, marginBottom: 0 }}>
-            Not enough SC — buy more coins or lower your bet.
-          </div>
+          <button className="btn link need-coins-link" type="button" onClick={onTopUp}>
+            Need more SC? Top up
+          </button>
         )}
       </Card>
     </div>

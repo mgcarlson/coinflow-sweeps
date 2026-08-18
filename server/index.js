@@ -273,6 +273,217 @@ app.post("/api/checkout/card", async (req, res) => {
     res.json({
       paymentId: data?.paymentId,
       authorizationExpiration: data?.authorizationExpiration,
+      token: data?.token || data?.cardToken || null,
+    });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post("/api/checkout/token", async (req, res) => {
+  if (!requireConfig(res)) return;
+  const { sessionKey, cents, token, email } = req.body || {};
+  const amount = Number(cents);
+  if (!sessionKey || !token || !Number.isFinite(amount) || amount < 1) {
+    res.status(400).json({ error: "sessionKey, token, and positive cents are required" });
+    return;
+  }
+
+  const protectionHeaders = pickProtectionHeaders(req.body?.protectionHeaders || {});
+  if (!protectionHeaders["x-device-id"]) {
+    res.status(400).json({
+      error:
+        "x-device-id is required when chargeback protection is enabled. Ensure nSure is initialized with partnerId COINFTEST and retry.",
+    });
+    return;
+  }
+
+  const chargebackProtectionData =
+    Array.isArray(req.body?.chargebackProtectionData) && req.body.chargebackProtectionData.length
+      ? req.body.chargebackProtectionData
+      : depositChargebackProtection(amount, req.body?.packId, req.body?.packLabel);
+
+  let jwtToken = req.body?.jwtToken;
+  if (!jwtToken) {
+    try {
+      const { res: jwtRes, text: jwtText } = await coinflowFetch("/api/checkout/jwt-token", {
+        method: "POST",
+        body: {
+          subtotal: { cents: amount, currency: "USD" },
+          email,
+          chargebackProtectionData,
+          webhookInfo: { type: "sweeps_deposit", cents: amount },
+        },
+      });
+      if (!jwtRes.ok) {
+        const jwtData = parseJsonSafe(jwtText);
+        res.status(jwtRes.status).json({
+          error: formatCoinflowError(jwtData, jwtText, jwtRes.status, jwtRes.statusText),
+          details: jwtData,
+        });
+        return;
+      }
+      const jwtData = parseJsonSafe(jwtText);
+      jwtToken = jwtData?.checkoutJwtToken || jwtData?.jwtToken || jwtData?.token;
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+      return;
+    }
+  }
+
+  try {
+    console.log("[checkout/token] forwarding protection headers", Object.keys(protectionHeaders));
+    const { res: cfRes, text } = await coinflowFetch(`/api/checkout/token/${MERCHANT_ID}`, {
+      method: "POST",
+      sessionKey,
+      body: {
+        subtotal: { cents: amount, currency: "USD" },
+        token,
+        jwtToken,
+        chargebackProtectionData,
+        webhookInfo: { type: "sweeps_deposit", cents: amount },
+      },
+      extraHeaders: protectionHeaders,
+    });
+    const data = parseJsonSafe(text);
+    if (!cfRes.ok) {
+      console.error("[checkout/token] Coinflow error", cfRes.status, text);
+      res.status(cfRes.status).json({
+        error: formatCoinflowError(data, text, cfRes.status, cfRes.statusText),
+        details: data ?? text,
+      });
+      return;
+    }
+    res.json({
+      paymentId: data?.paymentId,
+      token: data?.token || token,
+    });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get("/api/customer", async (req, res) => {
+  if (!requireConfig(res)) return;
+  const sessionKey = String(req.query.sessionKey || "").trim();
+  if (!sessionKey) {
+    res.status(400).json({ error: "sessionKey is required" });
+    return;
+  }
+
+  try {
+    const { res: cfRes, text } = await coinflowFetch("/api/customer/v2", { sessionKey });
+    const data = parseJsonSafe(text);
+    if (!cfRes.ok) {
+      if (cfRes.status === 404) {
+        res.json({ customer: null, cards: [] });
+        return;
+      }
+      res.status(cfRes.status).json({
+        error: formatCoinflowError(data, text, cfRes.status, cfRes.statusText),
+        details: data ?? text,
+      });
+      return;
+    }
+    const customer = data?.customer || data || null;
+    const cards = Array.isArray(customer?.cards) ? customer.cards : [];
+    res.json({ customer, cards });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post("/api/checkout/card-on-file", async (req, res) => {
+  if (!requireConfig(res)) return;
+  const { sessionKey, userId, cents, originalPaymentId, token, email } = req.body || {};
+  const amount = Number(cents);
+  if (!Number.isFinite(amount) || amount < 1) {
+    res.status(400).json({ error: "positive cents are required" });
+    return;
+  }
+  if (!originalPaymentId && !token) {
+    res.status(400).json({ error: "originalPaymentId or token is required" });
+    return;
+  }
+  if (!userId && !sessionKey) {
+    res.status(400).json({ error: "userId or sessionKey is required" });
+    return;
+  }
+
+  const protectionHeaders = pickProtectionHeaders(req.body?.protectionHeaders || {});
+  if (!protectionHeaders["x-device-id"]) {
+    res.status(400).json({
+      error:
+        "x-device-id is required when chargeback protection is enabled. Ensure nSure is initialized with partnerId COINFTEST and retry.",
+    });
+    return;
+  }
+
+  const chargebackProtectionData =
+    Array.isArray(req.body?.chargebackProtectionData) && req.body.chargebackProtectionData.length
+      ? req.body.chargebackProtectionData
+      : depositChargebackProtection(amount, req.body?.packId, req.body?.packLabel);
+
+  let jwtToken = req.body?.jwtToken;
+  if (!jwtToken) {
+    try {
+      const { res: jwtRes, text: jwtText } = await coinflowFetch("/api/checkout/jwt-token", {
+        method: "POST",
+        body: {
+          subtotal: { cents: amount, currency: "USD" },
+          email,
+          chargebackProtectionData,
+          webhookInfo: { type: "sweeps_deposit", cents: amount },
+        },
+      });
+      if (!jwtRes.ok) {
+        const jwtData = parseJsonSafe(jwtText);
+        res.status(jwtRes.status).json({
+          error: formatCoinflowError(jwtData, jwtText, jwtRes.status, jwtRes.statusText),
+          details: jwtData,
+        });
+        return;
+      }
+      const jwtData = parseJsonSafe(jwtText);
+      jwtToken = jwtData?.checkoutJwtToken || jwtData?.jwtToken || jwtData?.token;
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+      return;
+    }
+  }
+
+  const checkoutBody = {
+    subtotal: { cents: amount, currency: "USD" },
+    jwtToken,
+    chargebackProtectionData,
+    webhookInfo: { type: "sweeps_deposit", cents: amount },
+  };
+  if (originalPaymentId) checkoutBody.originalPaymentId = originalPaymentId;
+  else checkoutBody.token = token;
+
+  try {
+    console.log("[checkout/card-on-file] forwarding protection headers", Object.keys(protectionHeaders));
+    const { res: cfRes, text } = await coinflowFetch("/api/checkout/card-on-file", {
+      method: "POST",
+      userId: userId || undefined,
+      sessionKey: sessionKey || undefined,
+      body: checkoutBody,
+      extraHeaders: protectionHeaders,
+    });
+    const data = parseJsonSafe(text);
+    if (!cfRes.ok) {
+      console.error("[checkout/card-on-file] Coinflow error", cfRes.status, text);
+      res.status(cfRes.status).json({
+        error: formatCoinflowError(data, text, cfRes.status, cfRes.statusText),
+        details: data ?? text,
+        expired: cfRes.status === 410,
+        notEnabled: cfRes.status === 403,
+      });
+      return;
+    }
+    res.json({
+      paymentId: data?.paymentId,
+      token: data?.token || token || null,
     });
   } catch (e) {
     res.status(500).json({ error: e.message });

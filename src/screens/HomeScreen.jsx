@@ -14,6 +14,7 @@ export default function HomeScreen({
   withdrawalError,
   depositError,
   onSignOut,
+  balancePulse,
 }) {
   const available = state.balanceCents - state.holdCents;
 
@@ -32,34 +33,37 @@ export default function HomeScreen({
           onSignOut={onSignOut}
           withdrawLoading={withdrawalPreparing}
           depositLoading={depositPreparing}
+          pulse={balancePulse}
         />
       </div>
 
       {withdrawalError && <div className="toast error">{withdrawalError}</div>}
       {depositError && <div className="toast error">{depositError}</div>}
 
-      <div>
-        <div className="section-label">Play a game</div>
-        <div className="games-grid">
-          {GAMES.map((g) => (
-            <GameCard key={g.id} game={g} onPlay={onPlayGame} />
-          ))}
-        </div>
+      {available === 0 && (
+        <button type="button" className="get-coins-banner" onClick={onDeposit} disabled={depositPreparing}>
+          <span className="get-coins-glow" />
+          <span className="get-coins-title">{depositPreparing ? "Preparing…" : "Get Sweeps Coins"}</span>
+        </button>
+      )}
+
+      <div className="games-grid">
+        {GAMES.map((g) => (
+          <GameCard key={g.id} game={g} onPlay={onPlayGame} />
+        ))}
       </div>
 
-      <div className="card merchant">
-        <h2>Recent Wins</h2>
-        {state.recentWins.length === 0 ? (
-          <div className="empty-state">Play a game to start your win history.</div>
-        ) : (
-          state.recentWins.map((w, i) => (
+      {state.recentWins.length > 0 && (
+        <div className="card merchant">
+          <h2>Recent Wins</h2>
+          {state.recentWins.map((w, i) => (
             <div className="row" key={i}>
               <div className="label">{w.game}</div>
               <div className="value" style={{ color: "var(--accent)" }}>+{coins(w.amountCents)}</div>
             </div>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

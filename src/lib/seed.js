@@ -17,6 +17,8 @@ export function seedState() {
     recentWins: [],
     history: [],
     depositHistory: [],
+    savedCards: [],
+    lastPaymentId: null,
   };
 }
 

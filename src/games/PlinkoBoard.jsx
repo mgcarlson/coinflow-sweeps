@@ -61,8 +61,9 @@ export default function PlinkoBoard({ spinning, targetBin, onSettled }) {
     function drawBoard(ball) {
       ctx.clearRect(0, 0, cssW, cssH);
       const g = ctx.createLinearGradient(0, 0, 0, cssH);
-      g.addColorStop(0, "#121826");
-      g.addColorStop(1, "#0c1018");
+      g.addColorStop(0, "#1a0a3a");
+      g.addColorStop(0.45, "#12103a");
+      g.addColorStop(1, "#0a1228");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, cssW, cssH);
 
@@ -72,19 +73,27 @@ export default function PlinkoBoard({ spinning, targetBin, onSettled }) {
           const { x, y } = pegPos(row, col);
           ctx.beginPath();
           ctx.arc(x, y, pegR, 0, Math.PI * 2);
-          ctx.fillStyle = "#6b7385";
+          ctx.fillStyle = "#d4f7ff";
+          ctx.shadowColor = "rgba(122, 240, 255, 0.9)";
+          ctx.shadowBlur = 8;
           ctx.fill();
+          ctx.shadowBlur = 0;
         }
       }
 
       for (let i = 0; i < COLS; i++) {
         const x = padX + i * slotW;
         const active = ball && ball.bin === i && ball.settled;
-        ctx.fillStyle = active ? "rgba(47,230,176,0.25)" : "rgba(30,37,50,0.9)";
+        const hot = i === 0 || i === COLS - 1;
+        ctx.fillStyle = active
+          ? "rgba(255, 214, 90, 0.35)"
+          : hot
+            ? "rgba(255, 94, 196, 0.22)"
+            : "rgba(79, 140, 255, 0.18)";
         ctx.fillRect(x + 1, bottomY, slotW - 2, 34);
-        ctx.strokeStyle = active ? "#2fe6b0" : "#2c3444";
+        ctx.strokeStyle = active ? "#ffd65a" : hot ? "#ff5ec4" : "#7af0ff";
         ctx.strokeRect(x + 1, bottomY, slotW - 2, 34);
-        ctx.fillStyle = active ? "#2fe6b0" : "#a7b0c0";
+        ctx.fillStyle = active ? "#ffd65a" : "#f4f6fa";
         ctx.font = "bold 11px sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(`${MULTIPLIERS[i]}x`, x + slotW / 2, bottomY + 21);
@@ -93,9 +102,9 @@ export default function PlinkoBoard({ spinning, targetBin, onSettled }) {
       if (ball) {
         ctx.beginPath();
         ctx.arc(ball.x, ball.y, 7, 0, Math.PI * 2);
-        ctx.fillStyle = "#ffb648";
-        ctx.shadowColor = "rgba(255,182,72,0.55)";
-        ctx.shadowBlur = 10;
+        ctx.fillStyle = "#ffd65a";
+        ctx.shadowColor = "rgba(255, 214, 90, 0.95)";
+        ctx.shadowBlur = 16;
         ctx.fill();
         ctx.shadowBlur = 0;
       }

@@ -31,6 +31,8 @@ export function normalizeAccount(account, userId) {
     recentWins: Array.isArray(account?.recentWins) ? account.recentWins : [],
     history: Array.isArray(account?.history) ? account.history : [],
     depositHistory: Array.isArray(account?.depositHistory) ? account.depositHistory : [],
+    savedCards: Array.isArray(account?.savedCards) ? account.savedCards : [],
+    lastPaymentId: account?.lastPaymentId || null,
   };
 }
 

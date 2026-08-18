@@ -13,13 +13,11 @@ async function apiJson(path, options = {}) {
     throw new Error(text || res.statusText);
   }
   if (!res.ok) {
-    const detail =
-      typeof data.details === "string"
-        ? data.details
-        : data.details
-          ? JSON.stringify(data.details)
-          : "";
-    throw new Error([data.error || text || res.statusText, detail].filter(Boolean).join(" — "));
+    const err = new Error(data.error || text || res.statusText);
+    err.status = res.status;
+    err.expired = Boolean(data.expired) || res.status === 410;
+    err.notEnabled = Boolean(data.notEnabled);
+    throw err;
   }
   return data;
 }
@@ -72,6 +70,68 @@ export const coinflowApi = {
         sessionKey,
         cents,
         card,
+        email,
+        jwtToken,
+        protectionHeaders,
+        chargebackProtectionData,
+        packId,
+        packLabel,
+      }),
+    });
+  },
+
+  fetchCustomer(sessionKey) {
+    return apiJson(`/api/customer?sessionKey=${encodeURIComponent(sessionKey)}`);
+  },
+
+  checkoutToken({
+    sessionKey,
+    cents,
+    token,
+    email,
+    jwtToken,
+    protectionHeaders,
+    chargebackProtectionData,
+    packId,
+    packLabel,
+  }) {
+    return apiJson("/api/checkout/token", {
+      method: "POST",
+      body: JSON.stringify({
+        sessionKey,
+        cents,
+        token,
+        email,
+        jwtToken,
+        protectionHeaders,
+        chargebackProtectionData,
+        packId,
+        packLabel,
+      }),
+    });
+  },
+
+  checkoutCardOnFile({
+    sessionKey,
+    userId,
+    cents,
+    originalPaymentId,
+    token,
+    email,
+    jwtToken,
+    protectionHeaders,
+    chargebackProtectionData,
+    packId,
+    packLabel,
+  }) {
+    return apiJson("/api/checkout/card-on-file", {
+      method: "POST",
+      body: JSON.stringify({
+        sessionKey,
+        userId,
+        cents,
+        originalPaymentId,
+        token,
         email,
         jwtToken,
         protectionHeaders,

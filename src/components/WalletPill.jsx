@@ -9,12 +9,13 @@ export default function WalletPill({
   onSignOut,
   withdrawLoading = false,
   depositLoading = false,
+  pulse = false,
 }) {
   const [open, setOpen] = useState(false);
 
   return (
     <div className="wallet-pill-wrap">
-      <button className="wallet-pill" onClick={() => setOpen((o) => !o)}>
+      <button className={"wallet-pill" + (pulse ? " pulse" : "")} onClick={() => setOpen((o) => !o)}>
         <span className="wp-icon"><Wallet size={14} /></span>
         <span className="wp-text">
           <span className="wp-usd">{usd(availableCents)}</span>

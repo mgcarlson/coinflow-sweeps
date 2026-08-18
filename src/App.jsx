@@ -17,6 +17,8 @@ import {
 
 import AuthModal from "./modals/AuthModal.jsx";
 import BankAuthModal from "./modals/BankAuthModal.jsx";
+import TopUpModal from "./modals/TopUpModal.jsx";
+import { mergeSavedCards, upsertSavedCard } from "./lib/savedCards.js";
 
 import HomeScreen from "./screens/HomeScreen.jsx";
 import WalletScreen from "./screens/WalletScreen.jsx";
@@ -56,6 +58,8 @@ export default function App() {
   const [withdrawalError, setWithdrawalError] = useState("");
   const [depositPreparing, setDepositPreparing] = useState(false);
   const [depositError, setDepositError] = useState("");
+  const [showTopUp, setShowTopUp] = useState(false);
+  const [balancePulse, setBalancePulse] = useState(false);
 
   const nav = {
     push: (screen) => setStack((s) => [...s, screen]),
@@ -189,7 +193,7 @@ export default function App() {
     setDepositPreparing(true);
     try {
       await ensureSessionKey();
-      nav.push("deposit");
+      setShowTopUp(true);
     } catch (e) {
       setDepositError(e.message || "Couldn't start deposit. Is the server running?");
     } finally {
@@ -234,20 +238,47 @@ export default function App() {
     }));
   }
 
-  function handleDepositSuccess({ paymentId, paidCents, creditedCents, method }) {
+  function handleDepositSuccess({ paymentId, paidCents, creditedCents, method, saveCard, savedCard }) {
+    setState((s) => {
+      let savedCards = s.savedCards || [];
+      let lastPaymentId = s.lastPaymentId || null;
+      if (savedCard) {
+        const forOneClick = Boolean(saveCard);
+        savedCards = upsertSavedCard(savedCards, {
+          ...savedCard,
+          originalPaymentId: forOneClick
+            ? savedCard.originalPaymentId || paymentId
+            : savedCard.originalPaymentId || null,
+        });
+        if (forOneClick) {
+          lastPaymentId = savedCard.originalPaymentId || paymentId || lastPaymentId;
+        }
+      }
+      return {
+        ...s,
+        balanceCents: s.balanceCents + creditedCents,
+        lastPaymentId,
+        savedCards,
+        depositHistory: [
+          {
+            id: paymentId,
+            paidCents,
+            creditedCents,
+            method,
+            createdAt: Date.now(),
+          },
+          ...(s.depositHistory || []),
+        ],
+      };
+    });
+    setBalancePulse(true);
+    window.setTimeout(() => setBalancePulse(false), 1400);
+  }
+
+  function handleCardsSynced(cards) {
     setState((s) => ({
       ...s,
-      balanceCents: s.balanceCents + creditedCents,
-      depositHistory: [
-        {
-          id: paymentId,
-          paidCents,
-          creditedCents,
-          method,
-          createdAt: Date.now(),
-        },
-        ...(s.depositHistory || []),
-      ],
+      savedCards: mergeSavedCards(s.savedCards, cards),
     }));
   }
 
@@ -362,6 +393,7 @@ export default function App() {
         withdrawalError={withdrawalError}
         depositError={depositError}
         onSignOut={handleSignOut}
+        balancePulse={balancePulse}
       />
     );
   } else if (screen === "deposit") {
@@ -372,7 +404,10 @@ export default function App() {
         env={merchantConfig.env || "sandbox"}
         sessionKey={sessionKey}
         userId={userId}
+        savedCards={state.savedCards}
+        lastPaymentId={state.lastPaymentId}
         onDepositSuccess={handleDepositSuccess}
+        onCardsSynced={handleCardsSynced}
       />
     );
   } else if (screen === "game" && activeGame) {
@@ -382,6 +417,7 @@ export default function App() {
         availableCents={availableCents}
         onSpend={spendBalance}
         onWin={creditWin}
+        onTopUp={beginDepositFlow}
         nav={nav}
       />
     );
@@ -425,10 +461,25 @@ export default function App() {
           coinflowEnv={coinflowEnv}
         />
       )}
-      {body}
+      <div className="screen-stage" key={screen}>
+        {body}
+      </div>
       {showAuth && <AuthModal onComplete={handleAuthComplete} />}
       {showBankAuth && (
         <BankAuthModal bankAuth={bankAuth} onLinked={handleAccountLinked} onClose={() => setShowBankAuth(false)} />
+      )}
+      {showTopUp && (
+        <TopUpModal
+          merchantId={merchantConfig.merchantId}
+          env={merchantConfig.env || "sandbox"}
+          sessionKey={sessionKey}
+          userId={userId}
+          savedCards={state.savedCards}
+          lastPaymentId={state.lastPaymentId}
+          onDepositSuccess={handleDepositSuccess}
+          onCardsSynced={handleCardsSynced}
+          onClose={() => setShowTopUp(false)}
+        />
       )}
     </div>
   );
