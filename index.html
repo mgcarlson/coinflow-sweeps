@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Coinflow Sweeps</title>
+<!-- Coinflow chargeback protection (sandbox). Use partnerId COINFTEST on sandbox. -->
+<script src="https://sdk.nsureapi.com/sdk.js"></script>
+<script>
+  window.nSureAsyncInit = function () {
+    window.nSureSDK.init({
+      appId: "9JBW2RHC7JNJN8ZQ",
+      partnerId: "COINFTEST",
+    });
+  };
+</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="/src/main.jsx"></script>
+</body>
+</html>
